@@ -94,6 +94,18 @@ A question counts as worse only when every run before had its source and no run 
 
 `--report-only` always exits 0 unless the files cannot be compared. `--github-summary` also writes the list to the summary page of a GitHub Actions job.
 
+## Elasticsearch and OpenSearch
+
+```python
+from memora_checks.adapters import elasticsearch
+
+cases = elasticsearch.to_cases(
+    responses=[es_client.search(...)],
+    expected=["returns"],
+    questions=["What is the refund window?"],
+)
+```
+
 ## LangChain
 
 Record what your chain retrieves, without changing it:
