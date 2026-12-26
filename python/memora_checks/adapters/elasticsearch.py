@@ -7,9 +7,6 @@ from .. import _rows
 
 
 def _matches(response: object) -> list[object]:
-    # The Elasticsearch client returns an ObjectApiResponse (not a dict),
-    # but it supports indexing/subscripting like response["hits"]["hits"].
-    # We must not import either client.
     try:
         hits = response["hits"]["hits"]
     except (TypeError, KeyError, IndexError) as err:
@@ -32,11 +29,7 @@ def to_cases(
     *,
     questions: list[str],
 ) -> list[dict]:
-    """Pair Elasticsearch or OpenSearch query responses with expected IDs in query order.
-
-    Pass one response object per query. The first hit's ``_id`` is used
-    and an empty hits list records ``None``.
-    """
+    """Pair Elasticsearch or OpenSearch query responses with expected IDs in query order."""
     if not isinstance(responses, list):
         raise ValueError("Expected a list of Elasticsearch or OpenSearch responses, one per query.")
     if not isinstance(expected, list) or len(expected) != len(responses):

@@ -54,7 +54,7 @@ class TestElasticsearchAdapter(unittest.TestCase):
         responses = [{"hits": {"hits": [{"_score": 1.0}]}}]
         with self.assertRaises(ValueError) as ctx:
             elasticsearch.to_cases(responses, [None], questions=["test"])
-        self.assertIn("OpenSearch", str(ctx.exception))
+        self.assertIn("Elasticsearch", str(ctx.exception))
 
     def test_list_length_mismatch_raises_value_error(self):
         responses = [{"hits": {"hits": []}}]
