@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from .. import _rows
 
 
-def _matches(response: object) -> list[Mapping[str, object]]:
+def _matches(response: object) -> list[object]:
     # The Elasticsearch client returns an ObjectApiResponse (not a dict),
     # but it supports indexing/subscripting like response["hits"]["hits"].
     # We must not import either client.
