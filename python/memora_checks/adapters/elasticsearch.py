@@ -66,6 +66,6 @@ def to_cases(
         for question, label, hits in zip(questions, expected, map(_matches, responses), strict=True)
     ]
     return [
-        {"question": row.question, "expected": row.expected, "actual": row.actual}
+        {"question": row["question"], "expected": row["expected"], "actual": row["actual"]}
         for row in _rows(cases, observed=True)
     ]
