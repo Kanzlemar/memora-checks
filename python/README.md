@@ -265,7 +265,7 @@ cases = to_cases(results, expected, questions=questions, id_key="source_id")
 Path("baseline.json").write_text(json.dumps(cases), encoding="utf-8")
 ```
 
-### Export first results from Pinecone, Elasticsearch and OpenSearch, Elasticsearch and OpenSearch, Elasticsearch and OpenSearch
+### Export first results from Pinecone and Elasticsearch/OpenSearch
 
 Pass one `index.query(...)` response as a plain dictionary with a `matches` list per query.
 A bare list of matches is also accepted. Each match needs an `id`. The adapter uses the
