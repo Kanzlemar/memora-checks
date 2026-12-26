@@ -6,12 +6,12 @@ from memora_checks.adapters.elasticsearch import to_cases
 
 class _StandInResponse:
     def __init__(self, hits):
-        self._hits = hits
+        self.hits = _StandInHits(hits)
 
-    def get(self, key):
-        if key == "hits":
-            return {"hits": self._hits}
-        return None
+
+class _StandInHits:
+    def __init__(self, hits):
+        self.hits = hits
 
 
 class ElasticsearchAdapterTest(unittest.TestCase):
