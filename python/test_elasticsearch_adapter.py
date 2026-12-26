@@ -7,20 +7,10 @@ class StandInHits:
     def __init__(self, hits):
         self.hits = hits
 
-    def __getitem__(self, item):
-        if item == "hits":
-            return self.hits
-        raise KeyError(item)
-
 
 class StandInResponse:
     def __init__(self, hits):
         self.hits = StandInHits(hits)
-
-
-class StandInHit:
-    def __init__(self, _id):
-        self._id = _id
 
 
 class TestElasticsearchAdapter(unittest.TestCase):
@@ -38,8 +28,7 @@ class TestElasticsearchAdapter(unittest.TestCase):
         self.assertEqual(cases[0]["actual"], None)
 
     def test_stand_in_object(self):
-        # A small stand-in object that supports dict-like or attribute access
-        responses = [StandInResponse([{"_id": "doc-2"}]))]
+        responses = [StandInResponse([{"_id": "doc-2"}])]
         cases = elasticsearch.to_cases(responses, ["doc-2"], questions=["Test?"])
         self.assertEqual(cases[0]["actual"], "doc-2")
 

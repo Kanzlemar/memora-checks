@@ -1,18 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """Export the first hit per query from Elasticsearch or OpenSearch results."""
 
+from collections.abc import Mapping
 from .. import _rows
 
 
-def _matches(response: object) -> list[dict]:
-    try:
-        hits_obj = response["hits"]
-        if isinstance(hits_obj, dict):
-            hits = hits_obj.get("hits")
-        else:
-            hits = getattr(hits_obj, "hits", None)
-    except (KeyError, TypeError, AttributeError):
+def _matches(response: object) -> list[object]:
+    if isinstance(response, Mapping):
+        hits_obj = response.get("hits")
+    else:
+        hits_obj = getattr(response, "hits", None)
+
+    if hits_obj is None:
         raise ValueError("Expected Elasticsearch or OpenSearch response with 'hits'.")
+
+    if isinstance(hits_obj, Mapping):
+        hits = hits_obj.get("hits")
+    else:
+        hits = getattr(hits_obj, "hits", None)
 
     if hits is None:
         raise ValueError("Expected Elasticsearch or OpenSearch response with 'hits'.")
@@ -45,7 +50,7 @@ def to_cases(
         if not hits:
             return None
         hit = hits[0]
-        if isinstance(hit, dict):
+        if isinstance(hit, Mapping):
             if "_id" not in hit:
                 raise ValueError("Every Elasticsearch or OpenSearch hit needs an _id.")
             return hit["_id"]
