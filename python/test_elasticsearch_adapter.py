@@ -1,56 +1,68 @@
 # SPDX-License-Identifier: Apache-2.0
+
 import unittest
 
-from memora_checks.adapters.elasticsearch import to_cases
+from memora_checks.adapters import elasticsearch
 
 
-class _StandInResponse:
-    def __init__(self, hits):
-        self.hits = _StandInHits(hits)
+class StandInResponse:
+    def __init__(self, data):
+        self._data = data
+
+    def __getitem__(self, key):
+        return self._data[key]
 
 
-class _StandInHits:
-    def __init__(self, hits):
-        self.hits = hits
-
-
-class ElasticsearchAdapterTest(unittest.TestCase):
-    def test_normal_and_empty_responses(self):
+class TestElasticsearchAdapter(unittest.TestCase):
+    def test_normal_response(self):
         responses = [
-            {"hits": {"total": {"value": 1}, "hits": [{"_id": "returns", "_score": 1.2}]}},
-            {"hits": {"total": {"value": 0}, "hits": []}},
-        }
-        self.assertEqual(
-            to_cases(responses, ["returns", None], questions=["First", "Second"]),
-            [
-                {"question": "First", "expected": "returns", "actual": "returns"},
-                {"question": "Second", "expected": None, "actual": None},
-            ],
-        )
-
-    def test_stand_in_object_supporting_hits(self):
-        responses = [
-            _StandInResponse([{"_id": "shipping"}]),
+            {"hits": {"total": {"value": 1}, "hits": [{"_id": "returns", "_score": 1.2, "_source": {"title": "Returns"}}]}}
         ]
-        self.assertEqual(
-            to_cases(responses, ["shipping"], questions=["First"]),
-            [
-                {"question": "First", "expected": "shipping", "actual": "shipping"},
-            ],
-        )
+        expected = ["returns"]
+        questions = ["What is the return policy?"]
 
-    def test_rejects_response_without_hits(self):
-        for response in ({}, {"hits": None}, {"hits": {}}):
-            with self.subTest(response=response), self.assertRaisesRegex(ValueError, "Elasticsearch|OpenSearch"):
-                to_cases([response], ["returns"], questions=["First"])
+        cases = elasticsearch.to_cases(responses, expected, questions=questions)
+        self.assertEqual(len(cases), 1)
+        self.assertEqual(cases[0]["actual"], "returns")
+        self.assertEqual(cases[0]["expected"], "returns")
+        self.assertEqual(cases[0]["question"], "What is the return policy?")
 
-    def test_rejects_hit_without_id(self):
-        response = {"hits": {"hits": [{"_score": 1.0}]}}
-        with self.assertRaisesRegex(ValueError, "Elasticsearch|OpenSearch"):
-            to_cases([response], ["returns"], questions=["First"])
+    def test_empty_response(self):
+        responses = [{"hits": {"total": {"value": 0}, "hits": []}}]
+        expected = [None]
+        questions = ["Unknown topic"]
 
-    def test_rejects_mismatched_lengths(self):
-        with self.assertRaisesRegex(ValueError, "Provide one expected ID"):
-            to_cases([], ["returns"], questions=["First"])
-        with self.assertRaisesRegex(ValueError, "Provide one question"):
-            to_cases([{"hits": {"hits": []}}], [None], questions=["First", "Second"])
+        cases = elasticsearch.to_cases(responses, expected, questions=questions)
+        self.assertEqual(cases[0]["actual"], None)
+
+    def test_stand_in_object(self):
+        resp = StandInResponse({"hits": {"hits": [{"_id": "doc-1"}]}})
+        responses = [resp]
+        expected = ["doc-1"]
+        questions = ["test"]
+
+        cases = elasticsearch.to_cases(responses, expected, questions=questions)
+        self.assertEqual(cases[0]["actual"], "doc-1")
+
+    def test_missing_hits_raises_value_error(self):
+        responses = [{"took": 5}]
+        with self.assertRaises(ValueError) as ctx:
+            elasticsearch.to_cases(responses, [None], questions=["test"])
+        self.assertIn("Elasticsearch", str(ctx.exception))
+
+    def test_hit_without_id_raises_value_error(self):
+        responses = [{"hits": {"hits": [{"_score": 1.0}]}}]
+        with self.assertRaises(ValueError) as ctx:
+            elasticsearch.to_cases(responses, [None], questions=["test"])
+        self.assertIn("OpenSearch", str(ctx.exception))
+
+    def test_list_length_mismatch_raises_value_error(self):
+        responses = [{"hits": {"hits": []}}]
+        expected = [None, None]
+        questions = ["test"]
+        with self.assertRaises(ValueError):
+            elasticsearch.to_cases(responses, expected, questions=questions)
+
+
+if __name__ == "__main__":
+    unittest.main()

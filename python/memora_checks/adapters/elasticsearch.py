@@ -1,28 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 """Export the first hit per query from Elasticsearch or OpenSearch results."""
 
+from collections.abc import Mapping
+
 from .. import _rows
 
 
-def _hits(response: object) -> list[object]:
+def _matches(response: object) -> list[Mapping[str, object]]:
+    # The Elasticsearch client returns an ObjectApiResponse (not a dict),
+    # but it supports indexing/subscripting like response["hits"]["hits"].
+    # We must not import either client.
     try:
-        hits_wrapper = response["hits"]
-    except (TypeError, KeyError, IndexError, AttributeError):
-        try:
-            hits_wrapper = response.hits
-        except (AttributeError, TypeError):
-            raise ValueError("Expected Elasticsearch or OpenSearch response with 'hits'.")
-
-    try:
-        hits = hits_wrapper["hits"]
-    except (TypeError, KeyError, IndexError, AttributeError):
-        try:
-            hits = hits_wrapper.hits
-        except (AttributeError, TypeError):
-            raise ValueError("Expected 'hits' list inside 'hits' in Elasticsearch or OpenSearch response.")
+        hits = response["hits"]["hits"]
+    except (TypeError, KeyError, IndexError) as err:
+        raise ValueError("Expected Elasticsearch or OpenSearch response with hits.hits.") from err
 
     if not isinstance(hits, list):
-        raise ValueError("Expected 'hits' list inside 'hits' in Elasticsearch or OpenSearch response.")
+        raise ValueError("Expected Elasticsearch or OpenSearch hits.hits to be a list.")
+    
+    for hit in hits:
+        if not isinstance(hit, Mapping):
+            raise ValueError("Expected each Elasticsearch or OpenSearch hit to be a mapping.")
+        if "_id" not in hit:
+            raise ValueError("Every Elasticsearch or OpenSearch hit needs an _id.")
     return hits
 
 
@@ -34,9 +34,8 @@ def to_cases(
 ) -> list[dict]:
     """Pair Elasticsearch or OpenSearch query responses with expected IDs in query order.
 
-    Pass one dictionary or object with ``hits.hits`` per query.
-    The first hit's ``_id`` is used and an empty hits list records ``None``.
-    Use the original questions or stable labels in both runs so reordering is detected.
+    Pass one response object per query. The first hit's ``_id`` is used
+    and an empty hits list records ``None``.
     """
     if not isinstance(responses, list):
         raise ValueError("Expected a list of Elasticsearch or OpenSearch responses, one per query.")
@@ -45,28 +44,9 @@ def to_cases(
     if not isinstance(questions, list) or len(questions) != len(responses):
         raise ValueError("Provide one question per query.")
 
-    def _first_id(hits: list[object]) -> object:
-        if not hits:
-            return None
-        first = hits[0]
-        try:
-            doc_id = first["_id"]
-        except (TypeError, KeyError, IndexError, AttributeError):
-            try:
-                doc_id = first._id
-            except (AttributeError, TypeError):
-                raise ValueError("Every Elasticsearch or OpenSearch hit needs an _id field.")
-        if doc_id is None:
-            raise ValueError("Every Elasticsearch or OpenSearch hit needs an _id field.")
-        return doc_id
-
     cases = [
-        {
-            "question": question,
-            "expected": label,
-            "actual": _first_id(hits),
-        }
-        for question, label, hits in zip(questions, expected, map(_hits, responses), strict=True)
+        {"question": question, "expected": label, "actual": hits[0]["_id"] if hits else None}
+        for question, label, hits in zip(questions, expected, map(_matches, responses), strict=True)
     ]
     return [
         {"question": row.question, "expected": row.expected, "actual": row.actual}
