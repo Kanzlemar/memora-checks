@@ -106,6 +106,18 @@ cases = elasticsearch.to_cases(
 )
 ```
 
+## Elasticsearch and OpenSearch
+
+```python
+from memora_checks.adapters import elasticsearch
+
+cases = elasticsearch.to_cases(
+    responses=[es_client.search(...)],
+    expected=["returns"],
+    questions=["What is the refund window?"],
+)
+```
+
 ## LangChain
 
 Record what your chain retrieves, without changing it:

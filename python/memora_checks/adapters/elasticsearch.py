@@ -6,13 +6,48 @@ from collections.abc import Mapping
 from .. import _rows
 
 
--def _hits(response: object) -> list[object]:
-    if not isinstance(response, Mapping):
-        raise ValueError("Expected Elasticsearch or OpenSearch response mapping.")
-    hits_wrapper = response.get("hits")
-    if not isinstance(hits_wrapper, Mapping):
+def _hits(response: object) -> list[object]:
+    if isinstance(response, Mapping):
+        hits_wrapper = response.get("hits")
+    else:
+        hits_wrapper = getattr(response, "hits", None)
+        if hits_wrapper is None and hasattr(response, "get"):
+            try:
+                hits_wrapper = response.get("hits")
+            except Exception:
+                pass
+    if not isinstance(hits_wrapper, Mapping) and not hasattr(hits_wrapper, "get") and not isinstance(hits_wrapper, list):
+        # Try checking if response supports indexing or attribute access
+        pass
+
+    if isinstance(response, Mapping):
+        hits_wrapper = response.get("hits")
+    elif hasattr(response, "get") and callable(getattr(response, "get", None)):
+        try:
+            hits_wrapper = response.get("hits")
+        except Exception:
+            hits_wrapper = getattr(response, "hits", None)
+    else:
+        hits_wrapper = getattr(response, "hits", None)
+
+    if hits_wrapper is None:
         raise ValueError("Expected 'hits' object in Elasticsearch or OpenSearch response.")
-    hits = hits_wrapper.get("hits")
+
+    if isinstance(hits_wrapper, Mapping):
+        hits = hits_wrapper.get("hits")
+    elif hasattr(hits_wrapper, "get") and callable(getattr(hits_wrapper, "get", None)):
+        try:
+            hits = hits_wrapper.get("hits")
+        except Exception:
+            hits = getattr(hits_wrapper, "hits", None)
+    else:
+        hits = getattr(hits_wrapper, "hits", None)
+        if hits is None and hasattr(hits_wrapper, "__getitem__"):
+            try:
+                hits = hits_wrapper["hits"]
+            except Exception:
+                pass
+
     if not isinstance(hits, list):
         raise ValueError("Expected 'hits' list inside 'hits' in Elasticsearch or OpenSearch response.")
     return hits
@@ -41,9 +76,23 @@ def to_cases(
         if not hits:
             return None
         first = hits[0]
-        if not isinstance(first, Mapping) or "_id" not in first:
+        if isinstance(first, Mapping):
+            doc_id = first.get("_id")
+        elif hasattr(first, "get") and callable(getattr(first, "get", None)):
+            try:
+                doc_id = first.get("_id")
+            except Exception:
+                doc_id = getattr(first, "_id", None)
+        else:
+            doc_id = getattr(first, "_id", None)
+            if doc_id is None and hasattr(first, "__getitem__"):
+                try:
+                    doc_id = first["_id"]
+                except Exception:
+                    pass
+        if doc_id is None:
             raise ValueError("Every Elasticsearch or OpenSearch hit needs an _id field.")
-        return first["_id"]
+        return doc_id
 
     cases = [
         {
